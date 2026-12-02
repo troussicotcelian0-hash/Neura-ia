@@ -3,10 +3,15 @@ const brain = new Brain();
 const $ = (id) => document.getElementById(id);
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
-let session = { ai: 0, user: 0, round: 0 };
-let currentFact = null;
-let aiWasRight = false;
-let quizLocked = false;
+function renderMarkdown(text) {
+  const d = document.createElement("div");
+  const safe = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  d.innerHTML = safe.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>");
+  return d;
+}
 
 function updateLevel() {
   const lv = brain.level();
@@ -15,112 +20,90 @@ function updateLevel() {
   $("levelFill").style.width = lv.pct + "%";
 }
 
-function switchTab(name) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
-  document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
-  if (name === "stats") renderStats();
-}
+document.querySelectorAll(".tab").forEach((t) =>
+  t.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x.dataset.tab === t.dataset.tab));
+    document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === "tab-" + t.dataset.tab));
+    if (t.dataset.tab === "stats") renderStats();
+  })
+);
 
-document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => switchTab(t.dataset.tab)));
-
-async function nextQuestion() {
-  quizLocked = true;
-  session.round++;
-  $("roundInfo").textContent = "Question " + session.round;
-  $("aiScore").textContent = session.ai;
-  $("userScore").textContent = session.user;
-  $("quizContent").style.display = "none";
-  $("aiThinking").style.display = "block";
-
-  currentFact = brain.nextQuizFact();
-  aiWasRight = brain.aiAttempt(currentFact);
-
-  await delay(700 + Math.random() * 600);
-
-  $("aiThinking").style.display = "none";
-  $("quizContent").style.display = "block";
-  $("quizDomain").textContent = currentFact.domain;
-  $("quizQuestion").textContent = currentFact.q;
-  $("quizFeedback").textContent = "";
-  $("quizFeedback").className = "quiz-feedback";
-  $("nextBtn").style.display = "none";
-
-  const verdict = $("aiVerdict");
-  if (aiWasRight) {
-    verdict.className = "ai-verdict ok";
-    verdict.textContent = "🤖 Neura répond : « " + currentFact.choices[currentFact.a] + " »";
-  } else {
-    verdict.className = "ai-verdict ko";
-    verdict.textContent = "🤖 Neura se trompe et répond : « " + wrongChoice(currentFact) + " »… elle note la bonne réponse pour la prochaine fois !";
-  }
-
-  renderChoices();
-  quizLocked = false;
-}
-
-function wrongChoice(fact) {
-  const others = fact.choices.map((c, i) => i).filter((i) => i !== fact.a);
-  return fact.choices[others[Math.floor(Math.random() * others.length)]];
-}
-
-function renderChoices() {
-  const box = $("quizChoices");
-  box.innerHTML = "";
-  currentFact.choices.forEach((choice, i) => {
-    const btn = document.createElement("button");
-    btn.className = "choice";
-    btn.textContent = choice;
-    btn.addEventListener("click", () => answer(i, btn));
-    box.appendChild(btn);
-  });
-}
-
-function answer(i, btn) {
-  if (quizLocked || btn.disabled) return;
-  quizLocked = true;
-  const correct = i === currentFact.a;
-  brain.recordQuiz(currentFact, correct, "user");
-  if (correct) session.user++; else session.ai++;
-
-  document.querySelectorAll(".choice").forEach((b, idx) => {
-    b.disabled = true;
-    if (idx === currentFact.a) b.classList.add("correct");
-    else if (idx === i) b.classList.add("wrong");
-  });
-
-  const fb = $("quizFeedback");
-  if (correct) {
-    fb.className = "quiz-feedback good";
-    fb.textContent = "✅ Bravo ! C'est exact.";
-  } else {
-    fb.className = "quiz-feedback bad";
-    fb.textContent = "❌ Raté. La bonne réponse était : " + currentFact.choices[currentFact.a];
-  }
-
-  $("aiScore").textContent = session.ai;
-  $("userScore").textContent = session.user;
-  $("nextBtn").style.display = "inline-block";
-  updateLevel();
-}
-
-$("nextBtn").addEventListener("click", nextQuestion);
-
-function addMsg(text, who, extra) {
+function addMsg(content, who, extra) {
   const box = $("chatBox");
   const div = document.createElement("div");
   div.className = "msg " + who;
-  div.textContent = text;
+  if (typeof content === "string") {
+    div.appendChild(renderMarkdown(content));
+  } else {
+    div.appendChild(content);
+  }
   if (extra) div.appendChild(extra);
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
   return div;
 }
 
-function addLearnedNotice(question, answer) {
+function addLearnedNote(question, answer) {
   const span = document.createElement("span");
   span.className = "msg-domain";
   span.textContent = "📌 Enregistré dans ma mémoire : " + question + " => " + answer;
   return span;
+}
+
+function attachCorrectionActions(msg, fact) {
+  const actions = document.createElement("div");
+  actions.className = "msg-actions";
+  const okBtn = document.createElement("button");
+  okBtn.textContent = "👍 Bonne réponse";
+  const fixBtn = document.createElement("button");
+  fixBtn.textContent = "✏️ Corriger";
+  actions.appendChild(okBtn);
+  actions.appendChild(fixBtn);
+  msg.appendChild(actions);
+
+  okBtn.addEventListener("click", () => {
+    actions.remove();
+    addMsg("Merci ! 😊", "ai");
+  });
+  fixBtn.addEventListener("click", () => {
+    const correction = prompt("Quelle est la bonne réponse ?");
+    if (correction && correction.trim()) {
+      const res = brain.teachFromCorrection(fact, correction.trim());
+      actions.remove();
+      const note = addLearnedNote((res.fact.q[0] || res.fact.q), correction.trim());
+      addMsg("Oups, merci pour la correction ! Je ne ferai plus l'erreur. 📝", "ai", note);
+      updateLevel();
+    }
+  });
+}
+
+function computeMath(text) {
+  let m = text.match(/(\d+(?:[.,]\d+)?)\s*%\s*(?:de|du|d'|des|sur)\s*(\d+(?:[.,]\d+)?)/i);
+  if (m) {
+    const result = (parseFloat(m[1].replace(",", ".")) / 100) * parseFloat(m[2].replace(",", "."));
+    return m[1] + " % de " + m[2] + " = **" + (Number.isInteger(result) ? result : Math.round(result * 1000) / 1000) + "**";
+  }
+
+  const cleaned = text
+    .toLowerCase()
+    .replace(/combien font|combien fait|calcul(e|er)?|egal|ég(al|ale)|resultat de|c est quoi|\?|=|font|fait/g, " ")
+    .replace(/×|x(?=\s*\d)/g, "*")
+    .replace(/÷|:/g, "/")
+    .replace(/plus/g, "+")
+    .replace(/moins/g, "-")
+    .replace(/fois/g, "*")
+    .replace(/,/g, ".")
+    .replace(/\s+/g, "");
+
+  if (/^[\d+\-*/().]+$/.test(cleaned) && /[+\-*/]/.test(cleaned) && /\d/.test(cleaned)) {
+    try {
+      const result = Function('"use strict"; return (' + cleaned + ")")();
+      if (typeof result === "number" && isFinite(result)) {
+        return cleaned.replace(/\*/g, " × ").replace(/\//g, " ÷ ") + " = **" + (Number.isInteger(result) ? result : Math.round(result * 10000) / 10000) + "**";
+      }
+    } catch (e) {}
+  }
+  return null;
 }
 
 async function handleChat() {
@@ -132,10 +115,19 @@ async function handleChat() {
 
   const teach = brain.parseTeach(text);
   if (teach) {
-    const fact = brain.teach(teach.question, teach.answer);
-    const note = addLearnedNotice(fact.q, fact.a);
-    addMsg("C'est noté ! J'ai appris quelque chose de nouveau. 🎓", "ai", note);
+    const res = brain.teach(teach.question, teach.answer);
+    const note = addLearnedNote(teach.question, teach.answer);
+    addMsg(res.updated ? "C'est noté, j'ai mis à jour ma réponse ! 🎓" : "C'est noté ! J'ai appris quelque chose de nouveau. 🎓", "ai", note);
     updateLevel();
+    return;
+  }
+
+  const math = computeMath(text);
+  if (math) {
+    brain.countAnswer();
+    await delay(300 + Math.random() * 300);
+    const msg = addMsg(math, "ai");
+    attachCorrectionActions(msg, { q: [text], a: math, taught: false, domain: "Maths" });
     return;
   }
 
@@ -145,39 +137,17 @@ async function handleChat() {
 
   const match = brain.chatAnswer(text);
   if (match) {
-    const actions = document.createElement("div");
-    actions.className = "msg-actions";
-    const okBtn = document.createElement("button");
-    okBtn.textContent = "👍 Bonne réponse";
-    const fixBtn = document.createElement("button");
-    fixBtn.textContent = "✏️ Corriger";
-    actions.appendChild(okBtn);
-    actions.appendChild(fixBtn);
-
+    brain.countAnswer();
     const label = document.createElement("span");
     label.className = "msg-domain";
-    label.textContent = "(" + match.fact.domain + " — certitude " + Math.round(brain.masteryOf(match.fact).m * 100) + "%)";
+    label.textContent = "(" + match.fact.domain + ")";
     const msg = addMsg(match.fact.a, "ai", label);
-    msg.appendChild(actions);
-
-    okBtn.addEventListener("click", () => {
-      brain.teach(match.fact.q, match.fact.a, match.fact.domain);
-      actions.remove();
-      addMsg("Merci ! Je renforce cette connaissance. 💪", "ai");
-      updateLevel();
-    });
-    fixBtn.addEventListener("click", () => {
-      const correction = prompt("Quelle est la bonne réponse à : « " + match.fact.q + " » ?");
-      if (correction && correction.trim()) {
-        brain.teach(match.fact.q, correction.trim(), match.fact.domain);
-        actions.remove();
-        const note = addLearnedNotice(match.fact.q, correction.trim());
-        addMsg("Oups, merci pour la correction ! Je ne ferai plus l'erreur. 📝", "ai", note);
-        updateLevel();
-      }
-    });
+    attachCorrectionActions(msg, match.fact);
   } else {
-    addMsg("Je ne connais pas encore la réponse à ça. Apprends-la-moi en écrivant :\napprends : " + text + " => ta réponse", "ai");
+    addMsg(
+      "Je ne connais pas encore la réponse à ça. 🤔 Apprends-la-moi en écrivant :\n**apprends : " + text + " => ta réponse**\n\n…ou appuie sur ✏️ si tu voulais corriger une réponse précédente.",
+      "ai"
+    );
   }
 }
 
@@ -186,33 +156,45 @@ $("chatInput").addEventListener("keydown", (e) => {
   if (e.key === "Enter") handleChat();
 });
 
+document.querySelectorAll(".suggestion").forEach((b) =>
+  b.addEventListener("click", () => {
+    $("chatInput").value = b.dataset.text;
+    $("chatInput").focus();
+  })
+);
+
 function renderStats() {
   const s = brain.state.stats;
-  const totalQ = brain.facts.length + brain.state.taught.length;
   const cards = [
     { v: brain.level().level + " — " + brain.level().title, l: "Niveau" },
-    { v: brain.level().pct + "%", l: "Maîtrise globale" },
-    { v: s.learned, l: "Erreurs apprises" },
-    { v: s.aiRight + " / " + (s.aiRight + s.aiWrong), l: "Bonnes réponses de Neura" },
+    { v: brain.totalFacts(), l: "Connaissances en mémoire" },
     { v: brain.state.taught.length, l: "Leçons apprises par toi" },
-    { v: totalQ, l: "Connaissances suivies" }
+    { v: s.answers, l: "Réponses données" },
+    { v: s.corrections, l: "Corrections reçues" }
   ];
   $("statsGrid").innerHTML = cards
-    .map((c) => '<div class="stat-card"><div class="stat-value">' + c.v + "</div><div class=\"stat-label\">" + c.l + "</div></div>")
+    .map((c) => '<div class="stat-card"><div class="stat-value">' + c.v + '</div><div class="stat-label">' + c.l + "</div></div>")
     .join("");
 
+  const max = Math.max(...brain.domainStats().map((d) => d.count), 1);
   $("domainBars").innerHTML = brain
     .domainStats()
     .map(
       (d) =>
-        '<div class="domain-row"><span class="domain-name">' + d.domain + '</span><div class="domain-bar"><div class="domain-fill" style="width:' + d.pct + '%"></div></div><span class="domain-pct">' + d.pct + "%</span></div>"
+        '<div class="domain-row"><span class="domain-name">' +
+        d.domain +
+        '</span><div class="domain-bar"><div class="domain-fill" style="width:' +
+        Math.round((d.count / max) * 100) +
+        '%"></div></div><span class="domain-pct">' +
+        d.count +
+        "</span></div>"
     )
     .join("");
 
   const taught = brain.state.taught;
   $("memoryList").innerHTML = taught.length
-    ? taught.map((f) => '<div class="memory-item"><b>' + escapeHtml(f.q) + "</b> → " + escapeHtml(f.a) + "</div>").join("")
-    : '<div class="memory-item">Aucune leçon apprise par toi pour l\'instant. Utilise « apprends : … » dans la discussion !</div>';
+    ? taught.map((f) => '<div class="memory-item"><b>' + escapeHtml(f.q[0] || f.q) + "</b> → " + escapeHtml(f.a) + "</div>").join("")
+    : '<div class="memory-item">Aucune leçon apprise par toi pour l\'instant. Utilise « apprends : … => … » dans la discussion !</div>';
 }
 
 function escapeHtml(s) {
@@ -224,12 +206,19 @@ function escapeHtml(s) {
 $("resetBtn").addEventListener("click", () => {
   if (confirm("Effacer toute la mémoire de Neura ? Elle repartira de zéro.")) {
     brain.reset();
-    session = { ai: 0, user: 0, round: 0 };
     updateLevel();
     renderStats();
-    nextQuestion();
+    $("chatBox").innerHTML = "";
+    greet();
   }
 });
 
+function greet() {
+  addMsg(
+    "Bonjour ! 👋 Je suis **Neura**, ton assistante. Je connais plein de domaines : sciences, histoire, géographie, maths, français, anglais, technologie, santé, nature…\n\nJe sais aussi faire des calculs : essaie « combien font 45 × 12 ? » ou « combien font 15 % de 240 ? ».\n\nSi je ne sais pas répondre, apprends-le-moi avec : **apprends : Question ? => Réponse**",
+    "ai"
+  );
+}
+
 updateLevel();
-nextQuestion();
+greet();

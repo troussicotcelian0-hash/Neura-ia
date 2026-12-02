@@ -1,4 +1,4 @@
-const STORAGE_KEY = "ia-apprenante-v1";
+const STORAGE_KEY = "ia-apprenante-v2";
 
 function normalize(text) {
   return (text || "")
@@ -14,8 +14,8 @@ const STOPWORDS = new Set([
   "le", "la", "les", "un", "une", "des", "de", "du", "d", "l", "et", "ou", "a", "au", "aux",
   "en", "dans", "sur", "pour", "par", "avec", "sans", "que", "qui", "quoi", "quel", "quelle",
   "quels", "quelles", "est", "sont", "ce", "cet", "cette", "ces", "son", "sa", "ses", "je",
-  "tu", "il", "elle", "nous", "vous", "ils", "elles", "combien", "comment", "pourquoi", "ou",
-  "quel", "est", "ce", "que", "y", "t", "il", "plus", "moins", "the", "of", "to"
+  "tu", "il", "elle", "nous", "vous", "ils", "elles", "combien", "comment", "pourquoi",
+  "the", "of", "to", "c", "qu", "t"
 ]);
 
 function tokens(text) {
@@ -26,13 +26,7 @@ function tokens(text) {
 
 class Brain {
   constructor() {
-    this.facts = QUESTION_BANK.map((f, i) => ({ id: "bank-" + i, taught: false, ...f }));
     this.state = this.load();
-    for (const f of this.facts) {
-      if (!this.state.mastery[f.id]) {
-        this.state.mastery[f.id] = { m: 0.4 + Math.random() * 0.2, seen: 0, wrong: 0, right: 0 };
-      }
-    }
     this.save();
   }
 
@@ -41,152 +35,146 @@ class Brain {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        return { mastery: parsed.mastery || {}, taught: parsed.taught || [], stats: parsed.stats || { aiRight: 0, aiWrong: 0, userRight: 0, userWrong: 0, learned: 0 } };
+        return {
+          taught: parsed.taught || [],
+          stats: parsed.stats || { answers: 0, corrections: 0, learned: 0 }
+        };
       }
     } catch (e) {}
-    return { mastery: {}, taught: [], stats: { aiRight: 0, aiWrong: 0, userRight: 0, userWrong: 0, learned: 0 } };
+    return { taught: [], stats: { answers: 0, corrections: 0, learned: 0 } };
   }
 
   save() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
   }
 
-  masteryOf(fact) {
-    return this.state.mastery[fact.id] || { m: 0.5, seen: 0, wrong: 0, right: 0 };
+  allFacts() {
+    return KB.concat(this.state.taught);
   }
 
-  factsForChat() {
-    return this.facts.concat(this.state.taught);
+  totalFacts() {
+    return KB.length + this.state.taught.length;
   }
 
   level() {
-    const all = this.facts.concat(this.state.taught).map((f) => this.masteryOf(f).m);
-    if (!all.length) return { level: 1, title: "Débutant", pct: 0 };
-    const avg = all.reduce((a, b) => a + b, 0) / all.length;
-    const level = Math.min(10, 1 + Math.floor(avg * 10));
-    const titles = ["Débutant", "Apprenti", "Curieux", "Informé", "Compétent", "Averti", "Expert", "Maître", "Génie", "Omniscient", "Omniscient"];
-    return { level, title: titles[level - 1] || "Omniscient", pct: Math.round(avg * 100) };
-  }
-
-  nextQuizFact() {
-    const pool = this.facts;
-    const weights = pool.map((f) => 1.05 - this.masteryOf(f).m);
-    const total = weights.reduce((a, b) => a + b, 0);
-    let r = Math.random() * total;
-    for (let i = 0; i < pool.length; i++) {
-      r -= weights[i];
-      if (r <= 0) return pool[i];
-    }
-    return pool[pool.length - 1];
-  }
-
-  aiAttempt(fact) {
-    const mem = this.masteryOf(fact);
-    const willBeRight = Math.random() < mem.m;
-    this.recordQuiz(fact, willBeRight, "ai");
-    return willBeRight;
-  }
-
-  recordQuiz(fact, wasRight, who) {
-    const mem = this.state.mastery[fact.id] || (this.state.mastery[fact.id] = { m: 0.5, seen: 0, wrong: 0, right: 0 });
-    if (who === "ai") {
-      mem.seen++;
-      if (wasRight) {
-        mem.right++;
-        mem.m = Math.min(0.99, mem.m + 0.06);
-        this.state.stats.aiRight++;
-      } else {
-        mem.wrong++;
-        mem.m = Math.min(0.99, mem.m + 0.24);
-        this.state.stats.aiWrong++;
-        this.state.stats.learned++;
-      }
-    } else {
-      if (wasRight) this.state.stats.userRight++;
-      else this.state.stats.userWrong++;
-    }
-    this.save();
+    const total = this.totalFacts();
+    const level = Math.min(10, 1 + Math.floor(total / 20));
+    const titles = ["Débutante", "Apprentie", "Curieuse", "Informée", "Compétente", "Avertie", "Bricoleuse du savoir", "Érudite", "Savant", "Génie", "Omnisciente"];
+    const pct = Math.min(100, Math.round((total / 200) * 100));
+    return { level, title: titles[level - 1] || "Omnisciente", pct };
   }
 
   chatAnswer(text) {
+    const qNorm = normalize(text);
+    if (!qNorm) return null;
     const qTokens = tokens(text);
     if (!qTokens.length) return null;
+
     let best = null;
     let bestScore = 0;
-    for (const fact of this.factsForChat()) {
-      const factTokens = new Set(tokens(fact.q).concat(tokens(fact.domain)));
-      const kwTokens = new Set(tokens((fact.keywords || []).join(" ")));
-      let score = 0;
-      for (const t of qTokens) {
-        if (factTokens.has(t)) score += 2;
-        else if (kwTokens.has(t)) score += 2;
-        else {
-          for (const ft of factTokens) {
-            if (ft.length > 3 && (ft.startsWith(t) || t.startsWith(ft))) {
-              score += 1;
-              break;
+    for (const fact of this.allFacts()) {
+      const variants = Array.isArray(fact.q) ? fact.q : [fact.q];
+      for (const variant of variants) {
+        const vNorm = normalize(variant);
+        let score = 0;
+        if (vNorm === qNorm) {
+          score = 100;
+        } else {
+          const vTokens = new Set(tokens(variant));
+          const kwTokens = new Set(tokens((fact.kw || []).join(" ")));
+          for (const t of qTokens) {
+            if (vTokens.has(t)) score += 2;
+            else if (kwTokens.has(t)) score += 2;
+            else {
+              for (const vt of vTokens) {
+                if (vt.length > 3 && (vt.startsWith(t) || t.startsWith(vt))) {
+                  score += 1;
+                  break;
+                }
+              }
             }
           }
+          const vLen = Math.max(1, vTokens.size);
+          if (qTokens.length > vLen * 2) score = Math.max(1, score - (qTokens.length - vLen));
+        }
+        if (fact.priority) score *= 1.4;
+        if (score > bestScore) {
+          bestScore = score;
+          best = fact;
         }
       }
-      if (fact.priority) score *= 1.5;
-      if (score > bestScore) {
-        bestScore = score;
-        best = fact;
-      }
     }
-    if (best && bestScore >= 4) return { fact: best, score: bestScore };
+
+    if (best && bestScore >= 4) return { fact: best, score: Math.round(bestScore) };
     return null;
   }
 
   parseTeach(text) {
-    const m = text.match(/^(?:apprends?| learns?)\s*:?\s*(.+?)\s*(?:=>|->|=)\s*(.+)$/i);
+    const m = text.match(/^(?:apprends?|apprend)\s*:?\s*(.+?)\s*(?:=>|->|=)\s*(.+)$/i);
     if (!m) return null;
     return { question: m[1].trim(), answer: m[2].trim() };
   }
 
-  teach(question, answer, domain) {
-    const existing = this.state.taught.find((f) => normalize(f.q) === normalize(question));
+  hasFactAbout(question) {
+    const qNorm = normalize(question);
+    return this.allFacts().some((f) => {
+      const variants = Array.isArray(f.q) ? f.q : [f.q];
+      return variants.some((v) => normalize(v) === qNorm);
+    });
+  }
+
+  teach(question, answer) {
+    const existing = this.state.taught.find((f) => normalize(f.q[0] || f.q) === normalize(question));
     if (existing) {
       existing.a = answer;
       existing.priority = true;
+      this.state.stats.corrections++;
       this.save();
-      return existing;
+      return { fact: existing, updated: true };
     }
     const fact = {
       id: "taught-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
       taught: true,
       priority: true,
-      domain: domain || "Appris par toi",
-      q: question,
+      domain: "Appris par toi",
+      q: [question],
       a: answer,
-      keywords: tokens(question)
+      kw: tokens(question)
     };
     this.state.taught.push(fact);
-    this.state.mastery[fact.id] = { m: 0.95, seen: 0, wrong: 0, right: 0 };
     this.state.stats.learned++;
     this.save();
-    return fact;
+    return { fact, updated: false };
+  }
+
+  teachFromCorrection(fact, newAnswer) {
+    if (fact.taught) {
+      fact.a = newAnswer;
+      fact.priority = true;
+      this.state.stats.corrections++;
+      this.save();
+      return { fact, updated: true };
+    }
+    return this.teach(fact.q[0] || fact.q, newAnswer);
+  }
+
+  countAnswer() {
+    this.state.stats.answers++;
+    this.save();
   }
 
   reset() {
-    this.state = { mastery: {}, taught: [], stats: { aiRight: 0, aiWrong: 0, userRight: 0, userWrong: 0, learned: 0 } };
-    for (const f of this.facts) {
-      this.state.mastery[f.id] = { m: 0.4 + Math.random() * 0.2, seen: 0, wrong: 0, right: 0 };
-    }
+    this.state = { taught: [], stats: { answers: 0, corrections: 0, learned: 0 } };
     this.save();
   }
 
   domainStats() {
     const map = {};
-    for (const fact of this.factsForChat()) {
-      const d = fact.domain;
-      if (!map[d]) map[d] = { total: 0, sum: 0 };
-      map[d].total++;
-      map[d].sum += this.masteryOf(fact).m;
+    for (const fact of this.allFacts()) {
+      map[fact.domain] = (map[fact.domain] || 0) + 1;
     }
     return Object.entries(map)
-      .map(([domain, v]) => ({ domain, pct: Math.round((v.sum / v.total) * 100) }))
-      .sort((a, b) => b.pct - a.pct);
+      .map(([domain, count]) => ({ domain, count }))
+      .sort((a, b) => b.count - a.count);
   }
 }
