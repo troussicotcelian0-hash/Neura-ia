@@ -144,10 +144,36 @@ async function handleChat() {
     const msg = addMsg(match.fact.a, "ai", label);
     attachCorrectionActions(msg, match.fact);
   } else {
-    addMsg(
-      "Je ne connais pas encore la réponse à ça. 🤔 Apprends-la-moi en écrivant :\n**apprends : " + text + " => ta réponse**\n\n…ou appuie sur ✏️ si tu voulais corriger une réponse précédente.",
-      "ai"
-    );
+    const related = brain.suggestRelated(text, 3);
+    if (related.length) {
+      const intro = document.createElement("div");
+      intro.textContent = "Je ne connais pas encore la réponse exacte à ça. 🤔 Mais je peux te parler de sujets proches :";
+      const box = document.createElement("div");
+      box.className = "msg-actions related";
+      for (const f of related) {
+        const q = Array.isArray(f.q) ? f.q[0] : f.q;
+        const btn = document.createElement("button");
+        btn.textContent = "💡 " + q;
+        btn.addEventListener("click", () => {
+          $("chatInput").value = q;
+          handleChat();
+        });
+        box.appendChild(btn);
+      }
+      const msg = addMsg("…", "ai");
+      msg.innerHTML = "";
+      msg.appendChild(intro);
+      msg.appendChild(box);
+      const tip = document.createElement("div");
+      tip.className = "msg-domain";
+      tip.textContent = "Ou apprends-le-moi : apprends : " + text + " => ta réponse";
+      msg.appendChild(tip);
+    } else {
+      addMsg(
+        "Je ne connais pas encore la réponse à ça. 🤔 Apprends-la-moi en écrivant :\n**apprends : " + text + " => ta réponse**\n\n…ou reformule avec d'autres mots, je comprends les fautes de frappe, les synonymes et les tournures informelles !",
+        "ai"
+      );
+    }
   }
 }
 
