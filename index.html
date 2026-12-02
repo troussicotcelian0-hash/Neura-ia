@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neura — l'IA qui apprend de ses erreurs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">🧠</div>
+      <div>
+        <h1>Neura</h1>
+        <p class="tagline">L'IA qui apprend de ses erreurs — et devient très forte dans tous les domaines</p>
+      </div>
+    </div>
+    <div class="level-badge" id="levelBadge">
+      <span class="level-num" id="levelNum">Niv. 1</span>
+      <span class="level-title" id="levelTitle">Débutant</span>
+      <div class="level-bar"><div class="level-fill" id="levelFill"></div></div>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab active" data-tab="quiz">🎯 Quiz</button>
+    <button class="tab" data-tab="chat">💬 Discussion</button>
+    <button class="tab" data-tab="stats">📈 Progrès</button>
+  </nav>
+
+  <main>
+    <section id="tab-quiz" class="panel active">
+      <div class="scoreboard">
+        <div class="score ai">
+          <span class="score-label">🤖 Neura</span>
+          <span class="score-value" id="aiScore">0</span>
+        </div>
+        <div class="round-info" id="roundInfo">Question 1</div>
+        <div class="score user">
+          <span class="score-label">🧑 Toi</span>
+          <span class="score-value" id="userScore">0</span>
+        </div>
+      </div>
+
+      <div class="quiz-card" id="quizCard">
+        <div class="ai-thinking" id="aiThinking">
+          <span class="dots"><i></i><i></i><i></i></span> Neura réfléchit…
+        </div>
+        <div id="quizContent" style="display:none">
+          <span class="domain-chip" id="quizDomain"></span>
+          <h2 id="quizQuestion"></h2>
+          <div class="ai-verdict" id="aiVerdict"></div>
+          <div class="choices" id="quizChoices"></div>
+          <div class="quiz-feedback" id="quizFeedback"></div>
+          <button class="btn primary" id="nextBtn" style="display:none">Question suivante →</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-chat" class="panel">
+      <div class="chat-box" id="chatBox"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chatInput" placeholder="Pose ta question… (ou : apprends : Question ? => Réponse)" autocomplete="off">
+        <button class="btn primary" id="chatSend">Envoyer</button>
+      </div>
+      <p class="chat-hint">💡 Si Neura se trompe, clique « Corriger » : elle enregistrera la bonne réponse pour toujours.</p>
+    </section>
+
+    <section id="tab-stats" class="panel">
+      <div class="stats-grid" id="statsGrid"></div>
+      <h3>Maîtrise par domaine</h3>
+      <div class="domains" id="domainBars"></div>
+      <h3>Mémoire de Neura</h3>
+      <div id="memoryList" class="memory-list"></div>
+      <button class="btn danger" id="resetBtn">Effacer la mémoire de Neura</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>Neura stocke tout localement dans ton navigateur (localStorage). Plus tu joues et la corriges, plus elle devient forte.</p>
+  </footer>
+
+  <script src="data.js"></script>
+  <script src="brain.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
