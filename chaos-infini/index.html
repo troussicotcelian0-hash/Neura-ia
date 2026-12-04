@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CHAOS INFINI — Compagnon de jeu</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">🌀</div>
+      <div>
+        <h1>CHAOS INFINI</h1>
+        <p class="tagline">Compagnon du Maître du Jeu — tout peut évoluer, rien n'est garanti</p>
+      </div>
+    </div>
+    <div class="manche-badge">
+      <span class="manche-label">Manche</span>
+      <span class="manche-num" id="mancheNum">4</span>
+      <button class="mini-btn" id="manchePlus" title="Manche suivante">+1</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab active" data-tab="roue">🎡 Roue du Chaos</button>
+    <button class="tab" data-tab="joueurs">👥 Joueurs</button>
+    <button class="tab" data-tab="chateau">🏰 Château</button>
+    <button class="tab" data-tab="ennemis">👹 Ennemis & Alliés</button>
+    <button class="tab" data-tab="histoire">📜 Historique</button>
+    <button class="tab" data-tab="reglages">⚙️ Réglages</button>
+  </nav>
+
+  <main>
+    <section id="tab-roue" class="panel active">
+      <div class="roue-layout">
+        <div class="roue-zone">
+          <div class="wheel-wrap">
+            <canvas id="wheelCanvas" width="340" height="340"></canvas>
+            <div class="pointer">▼</div>
+          </div>
+          <div class="result-box" id="resultBox">
+            <p class="result-hint">Choisis le joueur, décris l'action, puis tourne la roue.</p>
+          </div>
+        </div>
+        <div class="roue-controls">
+          <label class="field">
+            <span>Joueur qui agit</span>
+            <select id="spinPlayer"></select>
+          </label>
+          <label class="field">
+            <span>Action tentée</span>
+            <input type="text" id="spinAction" placeholder="Ex : je tente de capturer le dragon" autocomplete="off">
+          </label>
+          <button class="btn primary big" id="spinBtn">🎯 TOURNER LA ROUE</button>
+          <div class="scale-legend" id="scaleLegend"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-joueurs" class="panel">
+      <div class="players-grid" id="playersGrid"></div>
+      <button class="btn" id="addPlayerBtn">+ Ajouter un joueur</button>
+    </section>
+
+    <section id="tab-chateau" class="panel">
+      <div class="castle-card">
+        <h3>🏰 Château du Roi</h3>
+        <div class="castle-lives" id="castleLives"></div>
+        <div class="row">
+          <button class="mini-btn" data-castle="-1">−1 vie</button>
+          <button class="mini-btn" data-castle="+1">+1 vie</button>
+          <span class="muted">Vies max : <input type="number" id="castleMax" min="1" style="width:56px"></span>
+        </div>
+      </div>
+      <div class="castle-card">
+        <h3>🔥 Tour de l'Enfer</h3>
+        <label class="switch-row">
+          <input type="checkbox" id="towerActive"> <span>Opérationnelle</span>
+        </label>
+        <div class="row">
+          <span class="muted">Dégâts par tour :</span>
+          <input type="number" id="towerDamage" min="0" style="width:80px">
+          <button class="mini-btn" id="towerFireBtn">💥 Infliger à une cible</button>
+        </div>
+        <p class="muted small">Les capacités d'absorption peuvent neutraliser ses attaques.</p>
+      </div>
+      <div class="castle-card">
+        <h3>🛡️ Défenses construites</h3>
+        <div class="defense-list" id="defenseList"></div>
+        <div class="row">
+          <input type="text" id="defenseInput" placeholder="Ex : mur de pierre, barrière magique…" autocomplete="off">
+          <button class="mini-btn" id="defenseAdd">+ Construire</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-ennemis" class="panel">
+      <h3>👹 Ennemis</h3>
+      <div class="enemy-list" id="enemyList"></div>
+      <div class="row">
+        <input type="text" id="enemyInput" placeholder="Nom du nouvel ennemi…" autocomplete="off">
+        <button class="btn" id="enemyAdd">+ Invoquer</button>
+      </div>
+      <h3>🐾 Créatures alliées (adoptées)</h3>
+      <div class="enemy-list" id="allyList"></div>
+      <div class="row">
+        <input type="text" id="allyInput" placeholder="Nom de la créature adoptée…" autocomplete="off">
+        <button class="btn" id="allyAdd">+ Ajouter</button>
+      </div>
+      <p class="muted small">💡 Prototype possède une classe de dresseur magique qui facilite l'adoption.</p>
+    </section>
+
+    <section id="tab-histoire" class="panel">
+      <div class="row">
+        <input type="text" id="logInput" placeholder="Note du Maître du Jeu (événement, récompense, évolution…)" autocomplete="off">
+        <button class="btn" id="logAdd">+ Noter</button>
+      </div>
+      <div class="log-list" id="logList"></div>
+    </section>
+
+    <section id="tab-reglages" class="panel">
+      <h3>🎲 Roue pondérée (poids des résultats)</h3>
+      <p class="muted small">Poids par défaut du document officiel : 1 → 19, 2 → 18, … , 19 → 1, −∞ → 10, +∞ → 10. Modifie-les librement.</p>
+      <div class="weights-grid" id="weightsGrid"></div>
+      <div class="row">
+        <button class="mini-btn" id="addSegmentBtn">+ Ajouter un résultat (ex : 20, 0)</button>
+        <button class="mini-btn" id="defaultWeightsBtn">↺ Poids du document</button>
+      </div>
+      <h3>💾 Sauvegarde de la partie</h3>
+      <div class="row">
+        <button class="btn" id="exportBtn">⬇️ Exporter (fichier JSON)</button>
+        <label class="btn file-btn">⬆️ Importer<input type="file" id="importFile" accept=".json" hidden></label>
+      </div>
+      <h3>⚠️ Zone dangereuse</h3>
+      <button class="btn danger" id="resetBtn">Effacer et revenir à l'état du document officiel (Manche 4)</button>
+    </section>
+  </main>
+
+  <footer>
+    <p>CHAOS INFINI — Le Maître du Jeu ne lance JAMAIS la roue à la place du joueur. 🔥 <a href="../index.html">← Retour à Neura</a></p>
+  </footer>
+
+  <script src="chaos.js"></script>
+</body>
+</html>
