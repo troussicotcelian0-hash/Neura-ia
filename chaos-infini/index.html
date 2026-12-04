@@ -27,6 +27,7 @@
     <button class="tab" data-tab="joueurs">👥 Joueurs</button>
     <button class="tab" data-tab="chateau">🏰 Château</button>
     <button class="tab" data-tab="ennemis">👹 Ennemis & Alliés</button>
+    <button class="tab" data-tab="carte">🗺️ Carte</button>
     <button class="tab" data-tab="histoire">📜 Historique</button>
     <button class="tab" data-tab="reglages">⚙️ Réglages</button>
   </nav>
@@ -109,6 +110,51 @@
         <button class="btn" id="allyAdd">+ Ajouter</button>
       </div>
       <p class="muted small">💡 Prototype possède une classe de dresseur magique qui facilite l'adoption.</p>
+    </section>
+
+    <section id="tab-carte" class="panel">
+      <div class="map-wrap">
+        <svg viewBox="0 0 340 340" role="img" aria-label="Carte de CHAOS INFINI">
+          <defs>
+            <linearGradient id="merGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#1d5d8f"/>
+              <stop offset="1" stop-color="#0d3252"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="340" height="340" fill="#16121f"/>
+          <rect x="0" y="70" width="340" height="150" fill="#2e5d3a"/>
+          <rect x="0" y="218" width="340" height="40" fill="#dfc088"/>
+          <rect x="0" y="255" width="340" height="85" fill="url(#merGrad)"/>
+          <path d="M20 285 q 15 -7 30 0 q 15 7 30 0" stroke="#5aa3d6" stroke-width="2" fill="none" opacity="0.55"/>
+          <path d="M190 315 q 15 -7 30 0 q 15 7 30 0" stroke="#5aa3d6" stroke-width="2" fill="none" opacity="0.55"/>
+          <path d="M78 216 C 62 180, 110 150, 148 106" stroke="#c9a86a" stroke-width="20" fill="none" stroke-linecap="round"/>
+          <path d="M262 216 C 278 180, 230 150, 192 106" stroke="#c9a86a" stroke-width="20" fill="none" stroke-linecap="round"/>
+          <rect x="142" y="76" width="56" height="34" fill="#8a90a5"/>
+          <rect x="130" y="60" width="14" height="50" fill="#8a90a5"/>
+          <rect x="196" y="60" width="14" height="50" fill="#8a90a5"/>
+          <rect x="162" y="50" width="18" height="32" fill="#9aa0b5"/>
+          <polygon points="126,60 148,60 137,42" fill="#b04343"/>
+          <polygon points="192,60 214,60 203,42" fill="#b04343"/>
+          <polygon points="158,50 184,50 171,30" fill="#b04343"/>
+          <rect x="163" y="92" width="14" height="18" fill="#3a2a1a"/>
+          <rect x="272" y="70" width="24" height="54" fill="#3a2233"/>
+          <polygon points="264,70 304,70 284,38" fill="#ff5c1f"/>
+          <text x="284" y="32" font-size="15" text-anchor="middle">🔥</text>
+          <text x="170" y="22" font-size="10" fill="#f5e9c8" text-anchor="middle" font-weight="bold">🏰 Château du Roi</text>
+          <text x="284" y="140" font-size="9" fill="#f0c9a0" text-anchor="middle">Tour de l'Enfer</text>
+          <text x="10" y="192" font-size="9" fill="#f5e9c8">Chemin de gauche</text>
+          <text x="330" y="192" font-size="9" fill="#f5e9c8" text-anchor="end">Chemin de droit</text>
+          <text x="170" y="243" font-size="10" fill="#6b5326" text-anchor="middle" font-weight="bold">La plage</text>
+          <text x="170" y="300" font-size="10" fill="#bcd9ee" text-anchor="middle" font-weight="bold">🌊 La mer</text>
+          <g id="mapMarkers"></g>
+        </svg>
+        <div class="map-legend">
+          <span>👹 ennemi</span>
+          <span>🐾 allié</span>
+          <span class="muted">📍 les marques suivent les positions choisies dans l'onglet Ennemis & Alliés</span>
+        </div>
+      </div>
+      <p class="muted small">🚨 Si un ennemi atteint le château (zone Château), le château perd une vie !</p>
     </section>
 
     <section id="tab-histoire" class="panel">

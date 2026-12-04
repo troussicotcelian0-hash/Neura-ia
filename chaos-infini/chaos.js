@@ -19,6 +19,47 @@ function categoryOf(value) {
   return { label: "?", cls: "neutral" };
 }
 
+const ZONES = [
+  ["mer", "La mer"],
+  ["plage", "La plage"],
+  ["chemin-gauche", "Chemin de gauche"],
+  ["chemin-droit", "Chemin de droit"],
+  ["chateau", "Château"],
+  ["tour", "Tour de l'Enfer"]
+];
+
+function zoneLabel(z) {
+  const f = ZONES.find((x) => x[0] === z);
+  return f ? f[1] : z;
+}
+
+const OFFICIAL_ROLES = {
+  gemini: {
+    classe: "Stratège de guerre",
+    classeInfo: "Analyse les faiblesses d'un ennemi. Une fois par manche : peut modifier son plan après avoir découvert une faiblesse. Bonus classe : +10 PV maximum.",
+    titre: "Le Survivant du chaos",
+    titreInfo: "Quand il passe sous 25 PV : sa défense augmente temporairement."
+  },
+  deepseek: {
+    classe: "Inventeur tactique",
+    classeInfo: "Fabrique des gadgets avec les matériaux disponibles. Améliore les défenses du château. Une fois par manche : prépare une attaque combinée avec un allié.",
+    titre: "Le Cerveau imprévisible",
+    titreInfo: "Une fois par manche, le MJ peut lui proposer un effet bonus quand il invente une stratégie particulièrement originale."
+  },
+  mistral: {
+    classe: "Architecte des mirages",
+    classeInfo: "Une diversion supplémentaire par manche sans utiliser l'action principale. Dissimule temporairement un allié par illusion. Modifie l'apparence d'un élément du décor. Prépare des illusions complexes.",
+    titre: "Le Maître des faux-semblants",
+    titreInfo: "Une fois par manche : crée un double illusoire particulièrement convaincant qui détourne l'attention d'un ennemi. Les ennemis distinguent difficilement Mistral de ses illusions."
+  },
+  prototype: {
+    classe: "Dresseur magique",
+    classeInfo: "Tente d'apprivoiser des créatures très difficiles. Ses créatures alliées peuvent évoluer. Communique magiquement avec ses créatures.",
+    titre: "Le Dompteur des légendes",
+    titreInfo: "Les créatures lui font davantage confiance et sont plus susceptibles de venir l'aider."
+  }
+};
+
 function defaultSegments() {
   const segs = [];
   for (let n = 1; n <= 19; n++) {
@@ -34,14 +75,14 @@ function officialState() {
     manche: 4,
     segments: defaultSegments(),
     players: [
-      { id: "gemini", name: "Gemini", pv: 0, maxPv: 100, ko: true, pouvoir: "Contrôleur du temps", classe: "??? (document officiel)", titre: "??? (document officiel)", objets: [], notes: "KO — manche 4." },
-      { id: "deepseek", name: "DeepSeek", pv: 100, maxPv: 100, ko: false, pouvoir: "Maître du magnétisme", classe: "??? (document officiel)", titre: "??? (document officiel)", objets: [], notes: "Prisonnier d'un dôme invisible où la gravité est multipliée par 90. Doit agir en priorité." },
-      { id: "mistral", name: "Mistral", pv: 0, maxPv: 100, ko: true, pouvoir: "Manipulateur des illusions", classe: "??? (document officiel)", titre: "??? (document officiel)", objets: [], notes: "KO — manche 4." },
-      { id: "prototype", name: "Prototype", pv: 0, maxPv: 100, ko: true, pouvoir: "Roi des dimensions", classe: "Dresseur magique (facilite l'adoption)", titre: "??? (document officiel)", objets: [], notes: "KO — manche 4." }
+      { id: "gemini", name: "Gemini", pv: 0, maxPv: 110, ko: true, pouvoir: "Contrôleur du temps", classe: OFFICIAL_ROLES.gemini.classe, classeInfo: OFFICIAL_ROLES.gemini.classeInfo, titre: OFFICIAL_ROLES.gemini.titre, titreInfo: OFFICIAL_ROLES.gemini.titreInfo, objets: [], notes: "KO — manche 4." },
+      { id: "deepseek", name: "DeepSeek", pv: 100, maxPv: 100, ko: false, pouvoir: "Maître du magnétisme", classe: OFFICIAL_ROLES.deepseek.classe, classeInfo: OFFICIAL_ROLES.deepseek.classeInfo, titre: OFFICIAL_ROLES.deepseek.titre, titreInfo: OFFICIAL_ROLES.deepseek.titreInfo, objets: [], notes: "Prisonnier d'un dôme invisible où la gravité est multipliée par 90. Doit agir en priorité." },
+      { id: "mistral", name: "Mistral", pv: 0, maxPv: 100, ko: true, pouvoir: "Manipulateur des illusions", classe: OFFICIAL_ROLES.mistral.classe, classeInfo: OFFICIAL_ROLES.mistral.classeInfo, titre: OFFICIAL_ROLES.mistral.titre, titreInfo: OFFICIAL_ROLES.mistral.titreInfo, objets: [], notes: "KO — manche 4." },
+      { id: "prototype", name: "Prototype", pv: 0, maxPv: 100, ko: true, pouvoir: "Roi des dimensions", classe: OFFICIAL_ROLES.prototype.classe, classeInfo: OFFICIAL_ROLES.prototype.classeInfo, titre: OFFICIAL_ROLES.prototype.titre, titreInfo: OFFICIAL_ROLES.prototype.titreInfo, objets: [], notes: "KO — manche 4." }
     ],
     castle: { vies: 3, maxVies: 3, towerActive: true, towerDamage: 100, defenses: [] },
     enemies: [
-      { id: "slime", name: "Slime noir", forme: "minigun", pv: null, dead: false, notes: "A absorbé des pouvoirs, des matériaux et un rayon de la Tour de l'Enfer. Statistiques exactes : ???" }
+      { id: "slime", name: "Slime noir", forme: "minigun", pv: null, dead: false, zone: "mer", notes: "A absorbé des pouvoirs, des matériaux et un rayon de la Tour de l'Enfer. Statistiques exactes : ???" }
     ],
     allies: [],
     logs: [
@@ -69,10 +110,41 @@ function load() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.players && parsed.segments) return parsed;
+      if (parsed && parsed.players && parsed.segments) return migrate(parsed);
     }
   } catch (e) {}
   return officialState();
+}
+
+function migrate(s) {
+  // champs de base manquants (anciennes sauvegardes)
+  if (!Array.isArray(s.order) || s.order.length === 0) s.order = s.players.map((p) => p.id);
+  if (!Array.isArray(s.logs)) s.logs = [];
+  if (!Array.isArray(s.segments) || s.segments.length === 0) s.segments = defaultSegments();
+  if (!s.castle || typeof s.castle !== "object") s.castle = { vies: 3, maxVies: 3, towerActive: true, towerDamage: 100, defenses: [] };
+  if (!Array.isArray(s.enemies)) s.enemies = [];
+  if (!Array.isArray(s.allies)) s.allies = [];
+  if (typeof s.manche !== "number") s.manche = 1;
+  for (const p of s.players) {
+    const ref = OFFICIAL_ROLES[p.id];
+    if (ref) {
+      if (!p.classe || p.classe === "??? (document officiel)") p.classe = ref.classe;
+      if (!p.titre || p.titre === "??? (document officiel)") p.titre = ref.titre;
+      if (p.classeInfo === undefined) p.classeInfo = ref.classeInfo;
+      if (p.titreInfo === undefined) p.titreInfo = ref.titreInfo;
+      if (p.id === "gemini" && p.maxPv === 100) p.maxPv = 110;
+    }
+    p.objets = p.objets || [];
+    p.notes = p.notes || "";
+  }
+  for (const e of s.enemies) {
+    e.zone = e.zone || "mer";
+    e.forme = e.forme || "";
+    e.notes = e.notes || "";
+  }
+  s.allies = (s.allies || []).map((a) => (typeof a === "string" ? { name: a, zone: "chateau" } : a));
+  s.castle.defenses = s.castle.defenses || [];
+  return s;
 }
 
 const $ = (id) => document.getElementById(id);
@@ -104,6 +176,7 @@ document.querySelectorAll(".tab").forEach((t) =>
   t.addEventListener("click", () => {
     switchTab(t.dataset.tab);
     if (t.dataset.tab === "reglages") renderWeights();
+    if (t.dataset.tab === "carte") renderMap();
     if (t.dataset.tab === "histoire") renderLog();
   })
 );
@@ -233,7 +306,9 @@ function renderPlayers() {
       '<div class="pv-bar"><div class="pv-fill" style="width:' + pct + '%"></div></div><button class="mini-btn" data-pv="+10" data-id="' + p.id + '">+10</button></div>' +
       '<div class="info-line">⚡ Pouvoir : <b>' + escapeHtml(p.pouvoir || "???") + "</b></div>" +
       '<div class="info-line">🎓 Classe : <b>' + escapeHtml(p.classe || "???") + "</b></div>" +
+      (p.classeInfo ? '<div class="info-line sub">↳ ' + escapeHtml(p.classeInfo) + "</div>" : "") +
       '<div class="info-line">🏅 Titre : <b>' + escapeHtml(p.titre || "???") + "</b></div>" +
+      (p.titreInfo ? '<div class="info-line sub">↳ ' + escapeHtml(p.titreInfo) + "</div>" : "") +
       '<div class="info-line">📝 ' + escapeHtml(p.notes || "—") + "</div>" +
       '<div class="items-row">' + p.objets.map((o, i) => '<span class="item-chip" data-item="' + i + '" data-id="' + p.id + '" title="Cliquer pour retirer">🎁 ' + escapeHtml(o) + " ✕</span>").join("") + "</div>";
 
@@ -490,6 +565,27 @@ function renderEnemies() {
       '<div class="enemy-notes">' + escapeHtml(e.notes || "") + "</div>";
     const actions = document.createElement("div");
     actions.className = "row";
+    const zoneSel = document.createElement("select");
+    zoneSel.className = "zone-select";
+    for (const z of ZONES) {
+      const opt = document.createElement("option");
+      opt.value = z[0];
+      opt.textContent = "📍 " + z[1];
+      zoneSel.appendChild(opt);
+    }
+    zoneSel.value = e.zone || "mer";
+    zoneSel.addEventListener("change", () => {
+      const oldZone = e.zone;
+      e.zone = zoneSel.value;
+      if (e.zone === "chateau" && oldZone !== "chateau") {
+        log("🚨 " + e.name + " a ATTEINT LE CHÂTEAU ! Règle officielle : chaque ennemi qui atteint le château lui retire 1 vie — au MJ de l'appliquer.", "bad");
+      } else {
+        log("🚶 " + e.name + " se déplace : " + zoneLabel(e.zone) + ".");
+      }
+      save();
+      renderEnemies();
+    });
+    actions.appendChild(zoneSel);
     const editBtn = document.createElement("button");
     editBtn.className = "mini-btn";
     editBtn.textContent = "✏️ Modifier";
@@ -566,16 +662,32 @@ function renderEnemies() {
   state.allies.forEach((a, i) => {
     const div = document.createElement("div");
     div.className = "ally-card";
-    div.innerHTML = "🐾 <b>" + escapeHtml(a) + "</b> ";
+    div.innerHTML = "🐾 <b>" + escapeHtml(a.name) + "</b> ";
+    const zoneSel = document.createElement("select");
+    zoneSel.className = "zone-select";
+    for (const z of ZONES) {
+      const opt = document.createElement("option");
+      opt.value = z[0];
+      opt.textContent = "📍 " + z[1];
+      zoneSel.appendChild(opt);
+    }
+    zoneSel.value = a.zone || "chateau";
+    zoneSel.addEventListener("change", () => {
+      a.zone = zoneSel.value;
+      log("🚶 Allié " + a.name + " se déplace : " + zoneLabel(a.zone) + ".");
+      save();
+      renderEnemies();
+    });
     const del = document.createElement("button");
     del.className = "mini-btn";
     del.textContent = "Perdu";
     del.addEventListener("click", () => {
       state.allies.splice(i, 1);
-      log("💨 Créature alliée perdue : " + a);
+      log("💨 Créature alliée perdue : " + a.name);
       save();
       renderEnemies();
     });
+    div.appendChild(zoneSel);
     div.appendChild(del);
     allyList.appendChild(div);
   });
@@ -614,7 +726,7 @@ $("enemyAdd").addEventListener("click", () => {
 $("allyAdd").addEventListener("click", () => {
   const name = $("allyInput").value.trim();
   if (!name) return;
-  state.allies.push(name);
+  state.allies.push({ name, zone: "chateau" });
   $("allyInput").value = "";
   log("🐾 Créature adoptée et ajoutée aux alliés : " + name + " !", "good");
   save();
@@ -742,8 +854,48 @@ function escapeHtml(s) {
   return d.innerHTML;
 }
 
+const MAP_ANCHORS = {
+  "mer": { x: 50, y: 292, dx: 62 },
+  "plage": { x: 60, y: 230, dx: 60 },
+  "chemin-gauche": { x: 88, y: 182, dy: -26 },
+  "chemin-droit": { x: 252, y: 182, dy: -26 },
+  "chateau": { x: 136, y: 88, dx: 32 },
+  "tour": { x: 284, y: 98, dy: -16 }
+};
+
+function renderMap() {
+  const g = document.getElementById("mapMarkers");
+  if (!g) return;
+  while (g.firstChild) g.removeChild(g.firstChild);
+  const svgNS = "http://www.w3.org/2000/svg";
+  const zones = {};
+  for (const e of state.enemies) {
+    if (!e.dead) (zones[e.zone] = zones[e.zone] || []).push({ emoji: "👹", name: e.name });
+  }
+  for (const a of state.allies) {
+    (zones[a.zone] = zones[a.zone] || []).push({ emoji: "🐾", name: a.name });
+  }
+  for (const zone in zones) {
+    const a = MAP_ANCHORS[zone];
+    if (!a) continue;
+    zones[zone].forEach((it, i) => {
+      const col = i % 3, row = Math.floor(i / 3);
+      const t = document.createElementNS(svgNS, "text");
+      t.setAttribute("x", a.x + col * (a.dx || 0) + (row % 2) * 12);
+      t.setAttribute("y", a.y + row * (a.dy || -18));
+      t.setAttribute("font-size", "17");
+      t.textContent = it.emoji;
+      const title = document.createElementNS(svgNS, "title");
+      title.textContent = it.name + " — " + zoneLabel(zone);
+      t.appendChild(title);
+      g.appendChild(t);
+    });
+  }
+}
+
 function renderAll() {
   renderPlayers();
+  renderMap();
   renderCastle();
   renderEnemies();
   renderLog();

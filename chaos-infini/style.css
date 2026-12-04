@@ -165,3 +165,20 @@ input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent);
 
 footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 18px; }
 footer a { color: var(--accent2); }
+
+/* ---- v2 : classes & titres officiels ---- */
+.info-line.sub { color: var(--muted); font-size: .78rem; margin-left: 14px; }
+
+/* ---- v2 : sélecteur de zone (ennemis & alliés) ---- */
+.zone-select {
+  background: var(--panel); border: 1px solid #3a2260; color: var(--text);
+  border-radius: 8px; padding: 6px 8px; font-size: .8rem;
+}
+
+/* ---- v2 : carte interactive ---- */
+.map-wrap {
+  background: var(--panel); border: 1px solid #3a2260;
+  border-radius: var(--radius); padding: 14px;
+}
+.map-wrap svg { width: 100%; max-width: 460px; display: block; margin: 0 auto; }
+.map-legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: .8rem; margin-top: 10px; }
